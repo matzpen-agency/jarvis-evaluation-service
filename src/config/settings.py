@@ -72,7 +72,10 @@ class Settings(BaseSettings):
     # ── Agent (legacy REST chat endpoint) ───────────────────────────────────────
     AGENT_URL: str = "http://localhost:8000"
     AGENT_ENDPOINT: str = "/api/agent/chat"
-    AGENT_TIMEOUT: float = 120.0
+    # Seconds one question may take the agent. The Deep Agent explores the schema
+    # and retries queries, and often needs several minutes on a large connection
+    # (BIRD); 900 matches the agent sandbox.
+    AGENT_TIMEOUT: float = 900.0
 
     # ── MCP Agent (text2sql-onboarding, new connection_id-based interface) ───────
     # Base URL of the agent's MCP server (e.g. http://localhost:8001)

@@ -63,6 +63,8 @@ def bird_db_id_for_connection(connection_name: str | None) -> str | None:
 class BirdDatasetLoader:
     """Reads the bundled BIRD-Verified JSONL and builds DatasetItems."""
 
+    label = "BIRD-Verified"
+
     def __init__(
         self,
         path: str,

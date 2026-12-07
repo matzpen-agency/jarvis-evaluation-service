@@ -157,7 +157,7 @@ async def test_bird_all_loads_every_bundled_database(bundle):
 @pytest.mark.unit
 def test_non_bird_connection_is_a_clear_error(bundle):
     with pytest.raises(
-        DatasetNotFoundError, match=r"doesn't hold a BIRD database.*bundled: shop"
+        DatasetNotFoundError, match=r"doesn't hold a BIRD database.*BIRD databases \(shop\)"
     ):
         BirdBenchmarkProvider(bundle).dataset_for_connection("AdventureWorksDW")
 

@@ -15,25 +15,20 @@ access.
   This file is a derivative (fields removed, rows sorted by `db_id`,
   `question_id`) and is shared under the same license.
 
-# BIRD databases (bundled subset)
+# BIRD Mini-Dev 2026 (Hebrew)
 
-`databases/` holds three BIRD train databases as SQLite files, so they can be
-loaded into a private network's database with no internet access
-(`python -m src.infrastructure.bird.load_bird_databases`):
+`bird_minidev_2026_he.jsonl` is what the studio's "Run Public Benchmark"
+evaluates: the BIRD Mini-Dev 2026 questions over 11 databases (76 tables),
+translated to Hebrew with corrected gold SQL. Fields: `question_id`, `db_id`,
+`difficulty`, `question`, `evidence` (Hebrew), `question_en`, `evidence_en`,
+`SQL`.
 
-| File | Questions | Size |
-|---|---|---|
-| `books.sqlite` | 79 | 4.3 MB |
-| `car_retails.sqlite` | 56 | 0.5 MB |
-| `retail_world.sqlite` | 43 | 0.1 MB |
+`SQL` is Trino on the databases loaded one schema each, `"bird_<db_id>"."<table>"`,
+with clean column names. The file keeps only the questions whose gold SQL
+returned BIRD's SQLite answer when run on the dev161 Trino catalog `bird`.
 
-- Source: BIRD train databases (https://bird-bench.github.io), downloaded from
-  the Hugging Face mirror https://huggingface.co/datasets/premai-io/birdbench
-  (`train/train_databases/<db_id>/<db_id>.sqlite`), unmodified.
-  SHA-256: books `8b34bb97…`, car_retails `a5c434b6…`, retail_world `90ac33a0…`.
-- License: CC BY-SA 4.0, as the BIRD benchmark.
-
-`databases/verified_questions.json` lists, per engine, the questions whose
-gold SQL still returns BIRD's answer after translation from SQLite
-(`python -m src.infrastructure.bird.verify_bird_questions`). Checked on
-Trino 443 (Iceberg catalog) and Postgres 16.
+- Source: BIRD Mini-Dev (https://huggingface.co/datasets/birdsql/bird_mini_dev),
+  2026 bundle `t2s_bird_minidev2026_trino_he`.
+- Built on the BIRD benchmark (https://bird-bench.github.io), arXiv:2305.03111
+- License: CC BY-SA 4.0, as the BIRD benchmark. This file is a derivative
+  (translated, gold SQL rewritten for Trino) shared under the same license.

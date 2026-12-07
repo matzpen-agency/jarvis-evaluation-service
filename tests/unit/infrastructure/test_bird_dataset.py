@@ -242,25 +242,30 @@ async def test_another_benchmark_plugs_in_through_the_port():
 
 @pytest.mark.unit
 def test_bundled_dataset_loads_without_network(monkeypatch):
-    """Private-network deployments: loading BIRD must never touch the internet."""
-    from src.api.dependencies.container import _get_benchmark_provider
+    """Private-network deployments: loading BIRD-Verified (BIRD_MINIDEV_PATH
+    emptied) must never touch the internet."""
+    from src.api.dependencies.container import _get_benchmark_provider, get_settings
 
     def no_network(*args, **kwargs):
         raise AssertionError("network access attempted")
 
     monkeypatch.setattr(socket, "create_connection", no_network)
     monkeypatch.setattr(socket.socket, "connect", no_network)
+    monkeypatch.setenv("BIRD_MINIDEV_PATH", "")
+    get_settings.cache_clear()
     _get_benchmark_provider.cache_clear()
 
     bird = _get_benchmark_provider()._loader
+    assert isinstance(bird, BirdDatasetLoader)
     assert len(bird.db_ids()) == 69
     items = [i for db in bird.db_ids() for i in bird.load(db)]
-    # bundled databases keep only questions whose gold SQL survives translation
-    assert len(items) == 2462 - 28
+    assert len(items) == 2462
     assert len({i.id for i in items}) == len(items)
-    assert bird.bundled_db_ids() == ["books", "car_retails", "retail_world"]
-    assert len(bird.load_bundled()) == 150
+    # no BIRD database ships with the service any more
+    assert bird.bundled_db_ids() == []
     assert all(i.expected_sql and i.metadata["grading_method"] for i in items)
+    get_settings.cache_clear()
+    _get_benchmark_provider.cache_clear()
 
 
 # ── grading ───────────────────────────────────────────────────────────────────

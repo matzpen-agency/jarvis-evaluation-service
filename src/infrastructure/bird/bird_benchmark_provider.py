@@ -1,12 +1,14 @@
 """
-bird_benchmark_provider.py — BIRD-Verified as a BenchmarkProvider.
+bird_benchmark_provider.py — BIRD as a BenchmarkProvider.
+
+The questions come from BIRD Mini-Dev (BirdMiniDevLoader, the default) or
+BIRD-Verified (BirdDatasetLoader).
 
 Requested as dataset "bird" on a connection named after a BIRD database
-(e.g. "movie_platform" or "bird_movie_platform"), which resolves to the
-dataset "bird-<db_id>" holding that database's questions. On any other
-connection whose name starts with "bird" (e.g. "bird"), it resolves to
-"bird-all": the questions of every bundled database, loaded into that
-connection's database by load_bird_databases.py.
+(e.g. "financial" or "bird_financial"), which resolves to the dataset
+"bird-<db_id>" holding that database's questions. On any other connection
+whose name starts with "bird" (e.g. "bird", "bird_trino"), it resolves to
+"bird-all": the questions of every database loaded on that connection.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from src.infrastructure.bird.bird_dataset_loader import (
     BirdDatasetLoader,
     bird_db_id_for_connection,
 )
+from src.infrastructure.bird.bird_minidev_loader import BirdMiniDevLoader
 from src.ports.benchmark_provider import BenchmarkProvider
 from src.ports.dataset_provider import DatasetNotFoundError
 
@@ -29,7 +32,7 @@ logger = structlog.get_logger(__name__)
 
 
 class BirdBenchmarkProvider(BenchmarkProvider):
-    def __init__(self, loader: BirdDatasetLoader) -> None:
+    def __init__(self, loader: BirdDatasetLoader | BirdMiniDevLoader) -> None:
         self._loader = loader
 
     @property
@@ -56,8 +59,8 @@ class BirdBenchmarkProvider(BenchmarkProvider):
         raise DatasetNotFoundError(
             f"Connection {connection_name!r} doesn't hold a BIRD database. Run BIRD on a "
             f"connection named after a BIRD database id, or on a connection whose name "
-            f"starts with 'bird' that reads the schemas loaded by load_bird_databases "
-            f"(bundled: {', '.join(bundled) or 'none'})."
+            f"starts with 'bird' that holds the BIRD databases "
+            f"({', '.join(bundled) or 'none'})."
         )
 
     async def load(self, dataset_name: str) -> list[DatasetItem]:
@@ -79,10 +82,10 @@ class BirdBenchmarkProvider(BenchmarkProvider):
         db_id = self._db_id(dataset_name)
         if db_id == BIRD_ALL_BUNDLED:
             return (
-                "BIRD-Verified benchmark questions for the bundled databases: "
+                f"{self._loader.label} benchmark questions for the databases: "
                 + ", ".join(self._loader.bundled_db_ids())
             )
-        return f"BIRD-Verified benchmark questions for database '{db_id}'"
+        return f"{self._loader.label} benchmark questions for database '{db_id}'"
 
     @staticmethod
     def _db_id(dataset_name: str) -> str:

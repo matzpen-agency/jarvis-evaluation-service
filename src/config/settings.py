@@ -181,6 +181,10 @@ class Settings(BaseSettings):
     # ── BIRD benchmark (dataset "bird", run on a connection named after a BIRD db_id)
     # Bundled with the service (no internet access needed); relative paths are
     # resolved against the project root.
+    # BIRD Mini-Dev 2026 (11 databases, Hebrew questions, Trino gold SQL on
+    # "bird_<db_id>"."<table>"): what "Run Public Benchmark" evaluates. Empty
+    # falls back to BIRD-Verified (BIRD_DATASET_PATH) below.
+    BIRD_MINIDEV_PATH: str = "src/config/bird/bird_minidev_2026_he.jsonl"
     BIRD_DATASET_PATH: str = "src/config/bird/bird_verified_cot_2462.jsonl"
     # Append each question's "evidence" hint, as in BIRD's standard setting
     BIRD_INCLUDE_EVIDENCE: bool = True

@@ -47,6 +47,7 @@ from src.domain.services.rate_limit import (
 )
 from src.infrastructure.bird.bird_benchmark_provider import BirdBenchmarkProvider
 from src.infrastructure.bird.bird_dataset_loader import BirdDatasetLoader
+from src.infrastructure.bird.bird_minidev_loader import BirdMiniDevLoader
 from src.infrastructure.jeen.jeen_metadata_client import (
     JeenConnectionMetadataProvider,
     JeenMetadataClient,
@@ -122,6 +123,13 @@ def _get_benchmark_provider() -> BenchmarkProvider:
     """The public benchmark offered as dataset "<benchmark name>" (BIRD).
     To use another benchmark, return its BenchmarkProvider adapter here."""
     settings = get_settings()
+    if settings.BIRD_MINIDEV_PATH:
+        return BirdBenchmarkProvider(
+            BirdMiniDevLoader(
+                path=_project_path(settings.BIRD_MINIDEV_PATH),
+                include_evidence=settings.BIRD_INCLUDE_EVIDENCE,
+            )
+        )
     return BirdBenchmarkProvider(
         BirdDatasetLoader(
             path=_project_path(settings.BIRD_DATASET_PATH),

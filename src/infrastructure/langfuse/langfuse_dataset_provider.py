@@ -12,6 +12,7 @@ can be linked to them.
 from __future__ import annotations
 
 import asyncio
+import re
 
 import langfuse as lf_sdk
 import structlog
@@ -24,6 +25,62 @@ from src.ports.dataset_provider import DatasetNotFoundError, DatasetProvider
 logger = structlog.get_logger(__name__)
 
 __all__ = ["DatasetNotFoundError", "LangfuseDatasetProvider"]
+
+# Langfuse allows 100 API calls a minute. When a run's questions were just
+# synced into it, that minute's budget can be spent: Langfuse then answers 429
+# with how long to wait (retryAfterSeconds). Wait that long, a few times,
+# instead of failing the run after a few seconds.
+_GET_DATASET_ATTEMPTS = 3
+_RATE_LIMIT_ATTEMPTS = 5
+_RATE_LIMIT_MAX_WAIT = 90.0
+_RETRY_AFTER = re.compile(r"retryafterseconds\W+(\d+(?:\.\d+)?)", re.IGNORECASE)
+
+
+def _status(exc: BaseException) -> int | None:
+    """The HTTP status of a Langfuse API error (the SDK's ApiError carries it), else None."""
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    return status if isinstance(status, int) else None
+
+
+def _retry_after(exc: BaseException) -> float | None:
+    """retryAfterSeconds from the error's body (top level or under "details"), else from its text."""
+    body = getattr(exc, "body", None)
+    if isinstance(body, dict):
+        for where in (body, body.get("details")):
+            value = where.get("retryAfterSeconds") if isinstance(where, dict) else None
+            if isinstance(value, int | float):
+                return float(value)
+    match = _RETRY_AFTER.search(str(exc))
+    return float(match.group(1)) if match else None
+
+
+def _rate_limit_wait(exc: BaseException) -> float | None:
+    """
+    Seconds to wait when Langfuse rate limited the call (HTTP 429), else None.
+
+    Decided by the error's status code, not by digits in its text: a timeout
+    whose request id holds "1429" isn't a rate limit. Only an error without a
+    status code falls back to its text ("rate limit").
+    """
+    status = _status(exc)
+    if status is not None:
+        if status != 429:
+            return None
+    elif "rate limit" not in str(exc).lower():
+        return None
+    after = _retry_after(exc)
+    wait = after + 1.0 if after is not None else 30.0
+    return min(wait, _RATE_LIMIT_MAX_WAIT)
+
+
+def _dataset_missing(exc: BaseException) -> bool:
+    """Langfuse answered 404 (by status code; "not found" in the text only without one)."""
+    status = _status(exc)
+    if status is not None:
+        return status == 404
+    return "not found" in str(exc).lower()
 
 
 class LangfuseDatasetProvider(DatasetProvider):
@@ -60,26 +117,35 @@ class LangfuseDatasetProvider(DatasetProvider):
             return items
 
         dataset = None
-        for attempt in range(3):
+        failures = rate_limited = 0
+        while dataset is None:
             try:
                 # Sync SDK call (paginated HTTP) — keep it off the event loop
                 dataset = await asyncio.to_thread(self._client.get_dataset, name)
-                break
             except Exception as exc:
-                error_str = str(exc).lower()
-                if "not found" in error_str or "404" in error_str:
+                wait = _rate_limit_wait(exc)
+                is_rate_limited = wait is not None
+                if not is_rate_limited and _dataset_missing(exc):
                     raise DatasetNotFoundError(
                         f"Dataset '{name}' not found in Langfuse."
                     ) from exc
-                if attempt == 2:
-                    raise
+                if is_rate_limited:
+                    rate_limited += 1
+                    if rate_limited >= _RATE_LIMIT_ATTEMPTS:
+                        raise
+                else:
+                    failures += 1
+                    if failures >= _GET_DATASET_ATTEMPTS:
+                        raise
+                    wait = 2.0 * failures
                 logger.warning(
                     "langfuse_dataset_provider.get_dataset_retry",
-                    attempt=attempt + 1,
+                    attempt=failures + rate_limited,
+                    rate_limited=is_rate_limited,
+                    wait_seconds=wait,
                     error=str(exc),
                 )
-                await asyncio.sleep(2.0 * (attempt + 1))
-
+                await asyncio.sleep(wait)
 
         items: list[DatasetItem] = []
         for raw_item in dataset.items:

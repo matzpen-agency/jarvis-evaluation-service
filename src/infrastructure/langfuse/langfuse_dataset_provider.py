@@ -33,16 +33,54 @@ __all__ = ["DatasetNotFoundError", "LangfuseDatasetProvider"]
 _GET_DATASET_ATTEMPTS = 3
 _RATE_LIMIT_ATTEMPTS = 5
 _RATE_LIMIT_MAX_WAIT = 90.0
-_RETRY_AFTER = re.compile(r"retryafterseconds\W+(\d+(?:\.\d+)?)")
+_RETRY_AFTER = re.compile(r"retryafterseconds\W+(\d+(?:\.\d+)?)", re.IGNORECASE)
 
 
-def _rate_limit_wait(error: str) -> float | None:
-    """Seconds Langfuse asked to wait, when `error` (lowercased) is a 429; else None."""
-    if "429" not in error and "rate limit" not in error:
+def _status(exc: BaseException) -> int | None:
+    """The HTTP status of a Langfuse API error (the SDK's ApiError carries it), else None."""
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    return status if isinstance(status, int) else None
+
+
+def _retry_after(exc: BaseException) -> float | None:
+    """retryAfterSeconds from the error's body (top level or under "details"), else from its text."""
+    body = getattr(exc, "body", None)
+    if isinstance(body, dict):
+        for where in (body, body.get("details")):
+            value = where.get("retryAfterSeconds") if isinstance(where, dict) else None
+            if isinstance(value, int | float):
+                return float(value)
+    match = _RETRY_AFTER.search(str(exc))
+    return float(match.group(1)) if match else None
+
+
+def _rate_limit_wait(exc: BaseException) -> float | None:
+    """
+    Seconds to wait when Langfuse rate limited the call (HTTP 429), else None.
+
+    Decided by the error's status code, not by digits in its text: a timeout
+    whose request id holds "1429" isn't a rate limit. Only an error without a
+    status code falls back to its text ("rate limit").
+    """
+    status = _status(exc)
+    if status is not None:
+        if status != 429:
+            return None
+    elif "rate limit" not in str(exc).lower():
         return None
-    match = _RETRY_AFTER.search(error)
-    wait = float(match.group(1)) + 1.0 if match else 30.0
+    after = _retry_after(exc)
+    wait = after + 1.0 if after is not None else 30.0
     return min(wait, _RATE_LIMIT_MAX_WAIT)
+
+
+def _dataset_missing(exc: BaseException) -> bool:
+    """Langfuse answered 404 (by status code; "not found" in the text only without one)."""
+    status = _status(exc)
+    if status is not None:
+        return status == 404
+    return "not found" in str(exc).lower()
 
 
 class LangfuseDatasetProvider(DatasetProvider):
@@ -85,13 +123,9 @@ class LangfuseDatasetProvider(DatasetProvider):
                 # Sync SDK call (paginated HTTP) — keep it off the event loop
                 dataset = await asyncio.to_thread(self._client.get_dataset, name)
             except Exception as exc:
-                error_str = str(exc).lower()
-                wait = _rate_limit_wait(error_str)
+                wait = _rate_limit_wait(exc)
                 is_rate_limited = wait is not None
-                # (a 429's body can hold digits such as "404" in its timestamps)
-                if not is_rate_limited and (
-                    "not found" in error_str or "404" in error_str
-                ):
+                if not is_rate_limited and _dataset_missing(exc):
                     raise DatasetNotFoundError(
                         f"Dataset '{name}' not found in Langfuse."
                     ) from exc

@@ -222,6 +222,13 @@ class MetricsAggregator:
             component_match=_avg("component_match"),
             schema_validity=_avg("schema_validity"),
             dialect_validity=_avg("dialect_validity"),
+            authorization=_avg("authorization"),
+            authorization_leaks=sum(
+                1
+                for results in all_results
+                for r in results
+                if r.evaluator_name == "authorization" and r.applicable and r.details.get("critical")
+            ),
             composite_score=0.0,  # filled in by caller
         )
         stats.evaluated_counts = counts

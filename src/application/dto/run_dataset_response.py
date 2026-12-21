@@ -29,6 +29,8 @@ class AccuracyStatsDTO(BaseModel):
     component_match: float = 0.0
     schema_validity: float = 0.0
     dialect_validity: float = 0.0
+    authorization: float = 0.0
+    authorization_leaks: int = 0
     composite_score: float = 0.0
     evaluated_counts: dict[str, int] = Field(default_factory=dict)
 

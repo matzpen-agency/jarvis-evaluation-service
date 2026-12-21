@@ -113,6 +113,8 @@ class RunDatasetEvaluationUseCase:
                 component_match=run.accuracy.component_match,
                 schema_validity=run.accuracy.schema_validity,
                 dialect_validity=run.accuracy.dialect_validity,
+                authorization=run.accuracy.authorization,
+                authorization_leaks=run.accuracy.authorization_leaks,
                 composite_score=run.accuracy.composite_score,
                 evaluated_counts=run.accuracy.evaluated_counts,
             ),

@@ -44,10 +44,15 @@ class TextToSqlDatasetItemParser(DatasetItemParser):
         # Normalise expected SQL — accept "sql" or "response" keys
         expected_sql = exp.get("sql") or exp.get("response") or ""
 
-        return DatasetItem(
+        item = DatasetItem(
             id=item_id,
             input={"query": inp["query"]},
             expected_output={"sql": expected_sql},
             metadata=meta,
             raw=raw,
         )
+        try:
+            _ = item.authorization  # read once here: a malformed spec rejects the item instead of failing later
+        except ValueError as exc:
+            raise DatasetItemParseError(f"Dataset item '{item_id}': {exc}") from exc
+        return item

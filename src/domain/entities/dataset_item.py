@@ -7,6 +7,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from src.domain.entities.authorization_spec import AuthorizationSpec
+
 
 @dataclass
 class DatasetItem:
@@ -34,3 +36,9 @@ class DatasetItem:
     def expected_sql(self) -> str:
         """Expected SQL from the expected_output dict."""
         return self.expected_output.get("sql", "")
+
+    @property
+    def authorization(self) -> AuthorizationSpec | None:
+        """Who the question is asked as and what they may see, when the item is an authorization case."""
+        raw = self.metadata.get("authorization")
+        return None if raw is None else AuthorizationSpec.parse(raw)

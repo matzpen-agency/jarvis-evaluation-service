@@ -32,6 +32,10 @@ class AccuracyStats:
     component_match: float = 0.0
     schema_validity: float = 0.0
     dialect_validity: float = 0.0
+    # authorization items only (0.0 when the run has none; see evaluated_counts): share served only permitted rows,
+    # and how many items exposed data the user may not see (critical, whatever the other scores say)
+    authorization: float = 0.0
+    authorization_leaks: int = 0
     composite_score: float = 0.0
     # evaluator name → number of samples it could judge (not-applicable excluded)
     evaluated_counts: dict[str, int] = field(default_factory=dict)

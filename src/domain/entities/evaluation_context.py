@@ -62,6 +62,9 @@ class EvaluationContext:
     # ── Execution results ─────────────────────────────────────────────────────
     expected_result: QueryResult | None = None
     generated_result: QueryResult | None = None
+    # authorization items: the same question over all the data (the rows the user may NOT see are the difference
+    # from expected_result), run with the service's own access
+    unrestricted_result: QueryResult | None = None
 
     # ── Timing ────────────────────────────────────────────────────────────────
     agent_latency_ms: float = 0.0

@@ -246,6 +246,8 @@ class LangfuseReporter(TraceReporter):
                 ("component_match", run.accuracy.component_match),
                 ("schema_validity", run.accuracy.schema_validity),
                 ("dialect_validity", run.accuracy.dialect_validity),
+                ("authorization", run.accuracy.authorization),
+                ("authorization_leaks", float(run.accuracy.authorization_leaks)),
                 ("failure_rate", run.failure_analysis.failure_rate),
                 ("pass_rate", run.passed / run.total_cases if run.total_cases > 0 else 0.0),
                 ("p95_latency_ms", run.latency.p95),

@@ -26,6 +26,7 @@ from src.application.use_cases.run_mcp_dataset_evaluation_use_case import (
     RunMcpDatasetEvaluationUseCase,
 )
 from src.config.settings import Settings
+from src.domain.evaluators.authorization_evaluator import AuthorizationEvaluator
 from src.domain.evaluators.component_match_evaluator import ComponentMatchEvaluator
 from src.domain.evaluators.contains_evaluator import ContainsEvaluator
 from src.domain.evaluators.dialect_validity_evaluator import DialectValidityEvaluator
@@ -354,6 +355,7 @@ def get_evaluation_engine(
         ComponentMatchEvaluator(),
         SchemaValidityEvaluator(table_resolver=table_resolver),
         DialectValidityEvaluator(),
+        AuthorizationEvaluator(numeric_tolerance=settings.NUMERIC_COMPARISON_TOLERANCE),
     ]
     return EvaluationEngine(evaluators)
 

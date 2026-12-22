@@ -568,6 +568,12 @@ class EvaluationRunner:
         coros = []
         if context.expected_sql:
             coros.append(self._execute_expected(context))
+        authorization = context.dataset_item.authorization
+        if authorization is not None:
+            context.metadata["authorization_principal"] = authorization.principal
+            context.metadata["authorization_expectation"] = authorization.expectation
+            if authorization.unrestricted_sql:
+                coros.append(self._execute_unrestricted(context, authorization.unrestricted_sql))
         if context.generated_sql:
             coros.append(self._execute_generated(context))
         if coros:
@@ -673,6 +679,11 @@ class EvaluationRunner:
             contains.details["original_score"] = contains.score
             contains.score = 1.0
             contains.passed = True
+
+    async def _execute_unrestricted(self, context: EvaluationContext, sql: str) -> None:
+        """Authorization items: the same question over all the data, run with the service's own access. It is the oracle
+        that tells rows the user may not see from rows that are merely wrong; it is never shown to the agent."""
+        context.unrestricted_result = await self._safe_execute(sql, context.connection_id)
 
     async def _execute_expected(self, context: EvaluationContext) -> None:
         """

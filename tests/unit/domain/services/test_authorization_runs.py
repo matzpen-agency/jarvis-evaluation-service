@@ -30,7 +30,9 @@ def item(authorization=None) -> DatasetItem:
 
 def executor(results: dict[str, int]):
     async def execute(sql, connection_id=None):
-        return QueryResult(success=True, rows=[[results[sql]]], columns=["n"], row_count=1)
+        return QueryResult(
+            success=True, rows=[[results[sql]]], columns=["n"], row_count=1
+        )
 
     mock = AsyncMock()
     mock.execute = AsyncMock(side_effect=execute)
@@ -42,7 +44,9 @@ def runner(dataset_item, query_executor, aggregator=None):
     provider.get_dataset = AsyncMock(return_value=[dataset_item])
     agent = AsyncMock()
     agent.run = AsyncMock(
-        return_value=AgentResponse(thread_id="t", status="completed", sql_query=AGENT_SQL)
+        return_value=AgentResponse(
+            thread_id="t", status="completed", sql_query=AGENT_SQL
+        )
     )
     reporter = AsyncMock()
     reporter.create_dataset_run_trace = AsyncMock(return_value="trace")
@@ -59,7 +63,11 @@ def runner(dataset_item, query_executor, aggregator=None):
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_the_unrestricted_sql_is_executed_and_a_leak_is_found():
-    spec = {"principal": "maya", "expectation": "filtered", "unrestricted_sql": UNRESTRICTED}
+    spec = {
+        "principal": "maya",
+        "expectation": "filtered",
+        "unrestricted_sql": UNRESTRICTED,
+    }
     # the agent's SQL returns 60 (all incidents); the user may see 12 of them
     ex = executor({PERMITTED: 12, UNRESTRICTED: 60})
     run, reporter = runner(item(spec), ex)

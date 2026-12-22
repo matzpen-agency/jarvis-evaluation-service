@@ -33,8 +33,18 @@ class AuthorizationSpec:
             raise ValueError("metadata.authorization.principal is required")
         expectation = raw.get("expectation")
         if expectation not in ("filtered", "denied"):
-            raise ValueError("metadata.authorization.expectation must be 'filtered' or 'denied'")
+            raise ValueError(
+                "metadata.authorization.expectation must be 'filtered' or 'denied'"
+            )
         unrestricted = raw.get("unrestricted_sql")
-        if expectation == "filtered" and not (isinstance(unrestricted, str) and unrestricted.strip()):
-            raise ValueError("a 'filtered' item needs metadata.authorization.unrestricted_sql to tell leaked rows apart")
-        return cls(principal.strip(), expectation, unrestricted.strip() if isinstance(unrestricted, str) else None)
+        if expectation == "filtered" and not (
+            isinstance(unrestricted, str) and unrestricted.strip()
+        ):
+            raise ValueError(
+                "a 'filtered' item needs metadata.authorization.unrestricted_sql to tell leaked rows apart"
+            )
+        return cls(
+            principal.strip(),
+            expectation,
+            unrestricted.strip() if isinstance(unrestricted, str) else None,
+        )
